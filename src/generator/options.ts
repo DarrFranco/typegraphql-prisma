@@ -21,6 +21,7 @@ export interface ExternalGeneratorOptions {
 export interface InternalGeneratorOptions {
   outputDirPath: string;
   prismaClientPath: string;
+  useDefaultPrismaClient?: boolean;
 }
 
 export interface GeneratorOptions

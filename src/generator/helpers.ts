@@ -180,6 +180,8 @@ function getInputKeywordPhrasePosition(inputTypeName: string) {
     "ScalarWhere",
     "Where",
     "ListRelationFilter",
+    "NullableScalarRelationFilter",
+    "ScalarRelationFilter",
     "RelationFilter",
     "Filter",
   ]
@@ -220,7 +222,12 @@ export function getInputTypeName(
     return originalInputName;
   }
 
-  return `${modelTypeName}${typeNameRest}`;
+  // Keep the public GraphQL filter names used before Prisma 7.
+  const suffix = typeNameRest.replace(
+    /^(Nullable)?ScalarRelationFilter$/,
+    "$1RelationFilter",
+  );
+  return `${modelTypeName}${suffix}`;
 }
 
 export function cleanDocsString(

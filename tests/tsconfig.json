@@ -1,7 +1,9 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "rootDir": "../"
+    "rootDir": "../",
+    "types": ["node", "jest"],
+    "skipLibCheck": true
   },
   "include": ["./artifacts", "./functional", "./helpers", "./regression", "../src"]
 }

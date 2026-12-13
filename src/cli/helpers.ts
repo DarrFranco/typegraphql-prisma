@@ -1,6 +1,4 @@
-export function parseStringBoolean(
-  stringBoolean: string | string[] | undefined,
-) {
+export function parseStringBoolean(stringBoolean: unknown) {
   return stringBoolean === "true"
     ? true
     : stringBoolean === "false"
@@ -8,11 +6,8 @@ export function parseStringBoolean(
       : undefined;
 }
 
-export function parseString(
-  value: string | string[] | undefined,
-  optionPropertyName: string,
-) {
-  if (Array.isArray(value)) {
+export function parseString(value: unknown, optionPropertyName: string) {
+  if (value !== undefined && typeof value !== "string") {
     throw new Error(
       `Invalid "${optionPropertyName}" option value "${value}" provided for TypeGraphQL generator.`,
     );
@@ -21,7 +16,7 @@ export function parseString(
 }
 
 export function parseStringArray<TAllowedValue extends string>(
-  stringArray: string | string[] | undefined,
+  stringArray: unknown,
   optionPropertyName: string,
   allowedValues?: readonly TAllowedValue[],
 ): TAllowedValue[] | undefined {
@@ -37,8 +32,13 @@ export function parseStringArray<TAllowedValue extends string>(
       );
     }
     parsedArray = stringArray.split(",").map(it => it.trim());
-  } else {
+  } else if (
+    Array.isArray(stringArray) &&
+    stringArray.every(value => typeof value === "string")
+  ) {
     parsedArray = stringArray;
+  } else {
+    throw new Error(`Expected a string array for "${optionPropertyName}".`);
   }
 
   if (allowedValues) {
@@ -55,7 +55,7 @@ export function parseStringArray<TAllowedValue extends string>(
 }
 
 export function parseStringEnum<TAllowedValue extends string>(
-  stringEnum: string | string[] | undefined,
+  stringEnum: unknown,
   optionPropertyName: string,
   allowedValues: readonly TAllowedValue[],
 ): TAllowedValue | undefined {

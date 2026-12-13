@@ -4,7 +4,7 @@ sidebar_position: 1
 ---
 
 :::info
-Be aware that due to usage of some ES2021 and newer Node.js features, you also have to use **Node.js v16.13.0 or newer**.
+Use Node.js 20.19+, 22.12+, or 24+ with this Prisma 7 fork.
 :::
 
 ### TypeGraphQL
@@ -24,20 +24,29 @@ npm i -D typegraphql-prisma
 Furthermore, `typegraphql-prisma` requires Prisma to work properly, so please install Prisma dependencies if you don't have it already installed:
 
 ```sh
-npm i -D prisma
-npm i @prisma/client
+npm i -D prisma@7.10.1
+npm i @prisma/client@7.10.1
 ```
 
-:::caution
-Be aware that `typegraphql-prisma` is designed to work with a selected versions of Prisma.
-This generator is designed to work and tested with the features of the `5.0.0` release.
+Use the same Prisma version for the CLI, client and database driver adapter.
+Configure the CLI database URL in `prisma.config.ts` and pass the adapter to `new PrismaClient({ adapter })`.
 
-You can update both `prisma` and `@prisma/client` to a newer version, matching `^5.0.0`, like `5.4.2`, in order to receive important bugfixes.
-However, make sure you don't use the new features from a newer Prisma version, especially the ones behind a preview flag.
+For a CommonJS project, place the generated client and GraphQL code in separate directories.
+The generator also accepts the legacy `prisma-client-js` provider.
 
-If you encounter a new Prisma feature not supported yet, please check on GitHub issues and create a new issue, if that wasn't already reported, and downgrade the Prisma version, if needed.
+```prisma
+generator client {
+  provider = "prisma-client"
+  output = "../src/client"
+  moduleFormat = "cjs"
+  importFileExtension = "js"
+}
 
-:::
+generator graphql {
+  provider = "typegraphql-prisma"
+  output = "../src/graphql"
+}
+```
 
 ### Additional dependencies
 

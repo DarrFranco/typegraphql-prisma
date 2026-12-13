@@ -6,7 +6,9 @@ function shouldSkipPrismaVersionCheck() {
 }
 
 function getInstalledPrismaVersion(): string {
-  const prismaPackageJson = require("prisma/package.json");
+  const prismaPackageJson = require(
+    require.resolve("prisma/package.json", { paths: [process.cwd()] }),
+  );
   return prismaPackageJson.version;
 }
 

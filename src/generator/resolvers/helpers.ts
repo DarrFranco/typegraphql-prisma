@@ -54,30 +54,63 @@ export function generateCrudResolverClassMethodDeclaration(
             },
           ]),
     ],
-    statements:
-      action.kind === DMMF.ModelAction.aggregate
-        ? [
-            /* ts */ ` return getPrismaFromContext(ctx).${mapping.collectionName}.${action.prismaMethod}({
-              ...args,
-              ...transformInfoIntoPrismaArgs(info),
-            });`,
-          ]
-        : action.kind === DMMF.ModelAction.groupBy
-          ? [
-              /* ts */ ` const { _count, _avg, _sum, _min, _max } = transformInfoIntoPrismaArgs(info);`,
-              /* ts */ ` return getPrismaFromContext(ctx).${mapping.collectionName}.${action.prismaMethod}({
-              ...args,
-              ...Object.fromEntries(
-                Object.entries({ _count, _avg, _sum, _min, _max }).filter(([_, v]) => v != null)
-              ),
-            });`,
-            ]
-          : [
-              /* ts */ ` const { _count } = transformInfoIntoPrismaArgs(info);
-            return getPrismaFromContext(ctx).${mapping.collectionName}.${action.prismaMethod}({
-              ...args,
-              ...(_count && transformCountFieldIntoSelectRelationsCount(_count)),
-            });`,
-            ],
+    statements: resolverStatements(action, mapping, dmmfDocument),
   };
+}
+
+function resolverStatements(
+  action: DMMF.Action,
+  mapping: DMMF.ModelMapping,
+  dmmfDocument: DmmfDocument,
+) {
+  const method = `getPrismaFromContext(ctx).${mapping.collectionName}.${action.prismaMethod}`;
+  switch (action.kind) {
+    case DMMF.ModelAction.aggregate:
+      return [
+        `return ${method}({
+        ...args,
+        ...transformInfoIntoPrismaArgs(info),
+      });`,
+      ];
+    case DMMF.ModelAction.groupBy:
+      return [
+        `const { _count, _avg, _sum, _min, _max } = transformInfoIntoPrismaArgs(info);`,
+        `return ${method}({
+          ...args,
+          ...Object.fromEntries(
+            Object.entries({ _count, _avg, _sum, _min, _max }).filter(([_, v]) => v != null)
+          ),
+        });`,
+      ];
+    case DMMF.ModelAction.createManyAndReturn:
+    case DMMF.ModelAction.updateManyAndReturn: {
+      const output = dmmfDocument.schema.outputTypes.find(
+        type => type.typeName === action.outputTypeName,
+      )!;
+      const relations = output.fields
+        .filter(field => field.outputType.namespace === "model")
+        .map(field => field.name);
+      if (!relations.length) {
+        return [`return ${method}({ ...args });`];
+      }
+      return [
+        `const fields = transformInfoIntoPrismaArgs(info);`,
+        `const include = Object.fromEntries(
+          ${JSON.stringify(relations)}.filter(name => fields[name]).map(name => [name, true])
+        );`,
+        `return ${method}({
+          ...args,
+          ...(Object.keys(include).length && { include }),
+        });`,
+      ];
+    }
+    default:
+      return [
+        `const { _count } = transformInfoIntoPrismaArgs(info);
+        return ${method}({
+          ...args,
+          ...(_count && transformCountFieldIntoSelectRelationsCount(_count)),
+        });`,
+      ];
+  }
 }

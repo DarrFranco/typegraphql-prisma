@@ -44,7 +44,6 @@ import {
 import { DmmfDocument } from "./dmmf/dmmf-document";
 import generateArgsTypeClassFromArgs from "./args-class";
 import generateActionResolverClass from "./resolvers/separate-action";
-import { ensureInstalledCorrectPrismaPackage } from "../utils/prisma-version";
 import { GenerateMappingData } from "./types";
 import { generateEnhanceMap } from "./generate-enhance";
 import { generateCustomScalars } from "./generate-scalars";
@@ -66,8 +65,6 @@ export default async function generateCode(
   baseOptions: InternalGeneratorOptions & ExternalGeneratorOptions,
   log: (msg: string) => void = noop,
 ) {
-  ensureInstalledCorrectPrismaPackage();
-
   const options: GeneratorOptions = {
     ...baseOptions,
     blocksToEmit: getBlocksToEmit(baseOptions.emitOnly),
@@ -77,7 +74,8 @@ export default async function generateCode(
     ),
     absolutePrismaOutputPath:
       !baseOptions.customPrismaImportPath &&
-      baseOptions.prismaClientPath.includes("node_modules")
+      (baseOptions.useDefaultPrismaClient ??
+        baseOptions.prismaClientPath.includes("node_modules"))
         ? "@prisma/client"
         : undefined,
     formatGeneratedCode: baseOptions.formatGeneratedCode ?? "tsc", // default for backward compatibility
