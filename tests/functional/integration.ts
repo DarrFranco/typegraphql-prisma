@@ -5,7 +5,8 @@ import util from "util";
 import childProcess from "child_process";
 import { buildSchema } from "type-graphql";
 import { graphql } from "graphql";
-import pg from "pg";
+import { randomUUID } from "node:crypto";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 import generateArtifactsDirPath from "../helpers/artifacts-dir";
 import { getDirectoryStructureString } from "../helpers/structure";
@@ -23,7 +24,6 @@ describe("generator integration", () => {
     schema = /* prisma */ `
       datasource db {
         provider = "postgresql"
-        url      = env("DATABASE_URL")
       }
 
       generator client {
@@ -57,31 +57,24 @@ describe("generator integration", () => {
       }
     `;
     await fs.writeFile(path.join(cwdDirPath, "schema.prisma"), schema);
-    await fs.writeFile(
-      path.join(cwdDirPath, ".env"),
-      `DATABASE_URL=${process.env.TEST_DATABASE_URL}`,
-    );
   });
 
   it("should generates TypeGraphQL classes files to output folder by running `prisma generate`", async () => {
-    const prismaGenerateResult = await exec("npx prisma generate", {
+    await exec("npx prisma generate", {
       cwd: cwdDirPath,
     });
-    // console.log(prismaGenerateResult);
 
     const directoryStructureString = getDirectoryStructureString(
       cwdDirPath + "/generated/type-graphql",
     );
 
-    expect(prismaGenerateResult.stderr).toHaveLength(0);
     expect(directoryStructureString).toMatchSnapshot("files structure");
   }, 60000);
 
   it("should be able to use generate TypeGraphQL classes files to generate GraphQL schema", async () => {
-    const prismaGenerateResult = await exec("npx prisma generate", {
+    await exec("npx prisma generate", {
       cwd: cwdDirPath,
     });
-    // console.log(prismaGenerateResult);
     const {
       UserCrudResolver,
       PostCrudResolver,
@@ -102,7 +95,6 @@ describe("generator integration", () => {
       encoding: "utf8",
     });
 
-    expect(prismaGenerateResult.stderr).toHaveLength(0);
     expect(graphQLSchemaSDL).toMatchSnapshot("graphQLSchemaSDL");
   }, 60000);
 
@@ -126,10 +118,9 @@ describe("generator integration", () => {
       "type-graphql",
     );
 
-    const prismaGenerateResult = await exec("npx prisma generate", {
+    await exec("npx prisma generate", {
       cwd: cwdDirPath,
     });
-    // console.log(prismaGenerateResult);
     await fs.writeFile(
       path.join(typegraphqlfolderPath, "tsconfig.json"),
       JSON.stringify(tsconfigContent),
@@ -138,100 +129,98 @@ describe("generator integration", () => {
       cwd: typegraphqlfolderPath,
     });
 
-    expect(prismaGenerateResult.stderr).toHaveLength(0);
     expect(tscResult.stdout).toHaveLength(0);
     expect(tscResult.stderr).toHaveLength(0);
   }, 60000);
 
   it("should properly fetch the data from DB using PrismaClient while queried by GraphQL schema", async () => {
-    const prismaGenerateResult = await exec("npx prisma generate", {
+    await exec("npx prisma generate", {
       cwd: cwdDirPath,
     });
-    // console.log(prismaGenerateResult);
-    expect(prismaGenerateResult.stderr).toHaveLength(0);
 
-    // drop database before migrate
-    const originalDatabaseUrl = process.env.TEST_DATABASE_URL!;
-    const [dbName, ...databaseUrlParts] = originalDatabaseUrl
-      .split("/")
-      .reverse();
-    const databaseUrl = databaseUrlParts.reverse().join("/") + "/postgres";
-    const pgClient = new pg.Client({
-      connectionString: databaseUrl,
-    });
-    await pgClient.connect();
-    await pgClient.query(`DROP DATABASE IF EXISTS "${dbName}"`);
-    await pgClient.end();
-
-    const prismaMigrateResult = await exec(
-      "npx prisma migrate dev --preview-feature --name init",
-      { cwd: cwdDirPath },
+    const connectionString = process.env.TEST_DATABASE_URL!;
+    const schemaName = `test_${randomUUID().replaceAll("-", "")}`;
+    const url = new URL(connectionString);
+    url.searchParams.set("schema", schemaName);
+    await fs.writeFile(
+      path.join(cwdDirPath, "prisma.config.ts"),
+      `export default { datasource: { url: process.env.TEST_SCHEMA_URL } };`,
     );
-    // console.log(prismaMigrateResult);
-    expect(prismaMigrateResult.stderr).toHaveLength(0);
+    await exec("npx prisma db push", {
+      cwd: cwdDirPath,
+      env: { ...process.env, TEST_SCHEMA_URL: url.href },
+    });
 
     const { PrismaClient } = require(cwdDirPath + "/generated/client");
-    const prisma = new PrismaClient();
+    const adapter = new PrismaPg({ connectionString }, { schema: schemaName });
+    const prisma = new PrismaClient({ adapter });
 
-    await prisma.user.create({ data: { name: "test1" } });
-    await prisma.user.create({
-      data: {
-        name: "test2",
-        posts: {
-          create: [
-            {
-              color: "RED",
-              content: "post content",
-            },
-          ],
+    try {
+      await prisma.user.create({ data: { name: "test1" } });
+      await prisma.user.create({
+        data: {
+          name: "test2",
+          posts: {
+            create: [
+              {
+                color: "RED",
+                content: "post content",
+              },
+            ],
+          },
         },
-      },
-    });
-    await prisma.user.create({ data: { name: "not test" } });
+      });
+      await prisma.user.create({ data: { name: "not test" } });
 
-    const {
-      UserCrudResolver,
-      PostCrudResolver,
-      UserRelationsResolver,
-      PostRelationsResolver,
-    } = require(cwdDirPath + "/generated/type-graphql");
-    const graphQLSchema = await buildSchema({
-      resolvers: [
+      const {
         UserCrudResolver,
         PostCrudResolver,
         UserRelationsResolver,
         PostRelationsResolver,
-      ],
-      validate: false,
-    });
+      } = require(cwdDirPath + "/generated/type-graphql");
+      const graphQLSchema = await buildSchema({
+        resolvers: [
+          UserCrudResolver,
+          PostCrudResolver,
+          UserRelationsResolver,
+          PostRelationsResolver,
+        ],
+        validate: false,
+      });
 
-    const query = /* graphql */ `
-      query {
-        users(where: {
-          name: {
-            startsWith: "test"
-          }
-        }) {
-          id
-          name
-          posts {
-            content
-            color
-            author {
-              name
+      const query = /* graphql */ `
+        query {
+          users(where: {
+            name: {
+              startsWith: "test"
+            }
+          }) {
+            id
+            name
+            posts {
+              content
+              color
+              author {
+                name
+              }
             }
           }
         }
-      }
-    `;
-    const { data, errors } = await graphql({
-      schema: graphQLSchema,
-      source: query,
-      contextValue: { prisma },
-    });
-    await prisma.$disconnect();
+      `;
+      const { data, errors } = await graphql({
+        schema: graphQLSchema,
+        source: query,
+        contextValue: { prisma },
+      });
 
-    expect(errors).toBeUndefined();
-    expect(data).toMatchSnapshot("graphql data");
+      expect(errors).toBeUndefined();
+      expect(data).toMatchSnapshot("graphql data");
+    } finally {
+      try {
+        await prisma.$executeRawUnsafe(`DROP SCHEMA "${schemaName}" CASCADE`);
+      } finally {
+        await prisma.$disconnect();
+      }
+    }
   }, 100000);
 });

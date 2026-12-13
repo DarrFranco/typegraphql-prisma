@@ -72,7 +72,6 @@ export namespace DMMF {
     // type: string;
     dbNames?: string[] | null;
     hasDefaultValue: boolean;
-    default?: FieldDefault | FieldDefaultScalar | FieldDefaultScalar[];
     relationFromFields?: string[];
     relationToFields?: string[];
     relationOnDelete?: string;
@@ -88,11 +87,6 @@ export namespace DMMF {
     docs: string | undefined;
     isOmitted: { input: boolean | InputOmitSetting[]; output: boolean };
   }>;
-  export type FieldDefault = ReadonlyDeep<{
-    name: string;
-    args: any[];
-  }>;
-  export type FieldDefaultScalar = string | boolean | number;
   export type Schema = ReadonlyDeep<{
     rootQueryType?: string;
     rootMutationType?: string;
@@ -247,6 +241,7 @@ export namespace DMMF {
     createManyAndReturn = "createManyAndReturn",
     updateOne = "updateOne",
     updateMany = "updateMany",
+    updateManyAndReturn = "updateManyAndReturn",
     upsertOne = "upsertOne",
     deleteOne = "deleteOne",
     deleteMany = "deleteMany",

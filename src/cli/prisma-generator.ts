@@ -1,9 +1,9 @@
 import { GeneratorOptions } from "@prisma/generator-helper";
-import { getDMMF, parseEnvValue } from "@prisma/internals";
 import { promises as asyncFs } from "fs";
 import path from "path";
 
 import generateCode from "../generator/generate-code";
+import { ensureInstalledCorrectPrismaPackage } from "../utils/prisma-version";
 import removeDir from "../utils/removeDir";
 import {
   ExternalGeneratorOptions,
@@ -18,18 +18,22 @@ import {
 } from "./helpers";
 
 export async function generate(options: GeneratorOptions) {
-  const outputDir = parseEnvValue(options.generator.output!);
-  await asyncFs.mkdir(outputDir, { recursive: true });
-  await removeDir(outputDir, true);
-
-  const prismaClientProvider = options.otherGenerators.find(
-    it => parseEnvValue(it.provider) === "prisma-client-js",
-  )!;
-  const prismaClientPath = parseEnvValue(prismaClientProvider.output!);
-  const prismaClientDmmf = await getDMMF({
-    datamodel: options.datamodel,
-    previewFeatures: prismaClientProvider.previewFeatures,
-  });
+  ensureInstalledCorrectPrismaPackage();
+  const outputDir = options.generator.output?.value;
+  const client = options.otherGenerators.find(
+    it =>
+      it.provider.value === "prisma-client" ||
+      it.provider.value === "prisma-client-js",
+  );
+  if (!outputDir || !client?.output?.value) {
+    throw new Error(
+      "TypeGraphQL requires an output directory and a prisma-client or prisma-client-js generator.",
+    );
+  }
+  const prismaClientPath =
+    client.provider.value === "prisma-client"
+      ? path.join(client.output.value, "client")
+      : client.output.value;
 
   const generatorConfig = options.generator.config;
   // TODO: make this type `?-` and `| undefined`
@@ -79,23 +83,20 @@ export async function generate(options: GeneratorOptions) {
   const internalConfig: InternalGeneratorOptions = {
     outputDirPath: outputDir,
     prismaClientPath,
+    useDefaultPrismaClient:
+      client.provider.value === "prisma-client-js" && !client.isCustomOutput,
   };
 
+  await asyncFs.mkdir(outputDir, { recursive: true });
+  await removeDir(outputDir, true);
   if (externalConfig.emitDMMF) {
-    await Promise.all([
-      asyncFs.writeFile(
-        path.resolve(outputDir, "./dmmf.json"),
-        JSON.stringify(options.dmmf, null, 2),
-      ),
-      asyncFs.writeFile(
-        path.resolve(outputDir, "./prisma-client-dmmf.json"),
-        JSON.stringify(prismaClientDmmf, null, 2),
-      ),
-    ]);
+    await asyncFs.writeFile(
+      path.resolve(outputDir, "dmmf.json"),
+      JSON.stringify(options.dmmf, null, 2),
+    );
   }
 
-  // TODO: replace with `options.dmmf` when the spec match prisma client output
-  await generateCode(prismaClientDmmf, {
+  await generateCode(options.dmmf, {
     ...externalConfig,
     ...internalConfig,
   });

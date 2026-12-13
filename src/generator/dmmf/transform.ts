@@ -292,16 +292,12 @@ export function getMappedOutputTypeName(
     return `Aggregate${modelTypeName}`;
   }
 
-  if (
-    outputTypeName.startsWith("CreateMany") &&
-    outputTypeName.endsWith("AndReturnOutputType")
-  ) {
-    const modelTypeName = dmmfDocument.getModelTypeName(
-      outputTypeName
-        .replace("CreateMany", "")
-        .replace("AndReturnOutputType", ""),
-    );
-    return `CreateManyAndReturn${modelTypeName}`;
+  const bulkReturn = /^(CreateMany|UpdateMany)(.+)AndReturnOutputType$/.exec(
+    outputTypeName,
+  );
+  if (bulkReturn) {
+    const [, operation, model] = bulkReturn;
+    return `${operation}AndReturn${dmmfDocument.getModelTypeName(model)}`;
   }
 
   if (dmmfDocument.isModelName(outputTypeName)) {
