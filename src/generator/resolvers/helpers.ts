@@ -66,10 +66,12 @@ function resolverStatements(
   const method = `getPrismaFromContext(ctx).${mapping.collectionName}.${action.prismaMethod}`;
   switch (action.kind) {
     case DMMF.ModelAction.aggregate:
-      return [`return ${method}({
+      return [
+        `return ${method}({
         ...args,
         ...transformInfoIntoPrismaArgs(info),
-      });`];
+      });`,
+      ];
     case DMMF.ModelAction.groupBy:
       return [
         `const { _count, _avg, _sum, _min, _max } = transformInfoIntoPrismaArgs(info);`,

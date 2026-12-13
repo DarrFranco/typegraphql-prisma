@@ -9,12 +9,12 @@
     "check:type": "tsc --noEmit --skipLibCheck",
     "check:experiments:postgres": "cd ./experiments/postgres && tsc --noEmit --skipLibCheck",
     "check:experiments:mongodb": "cd ./experiments/mongodb && tsc --noEmit --skipLibCheck",
-    "check:format": "prettier --ignore-path ./.cli.prettierignore --check ./**/*.{js,json,ts,tsx}",
+    "check:format": "prettier --ignore-path ./.cli.prettierignore --check \"./**/*.{js,json,ts,tsx}\"",
     "test": "ts-node ./tests/helpers/setup-tests.ts && jest --watch --verbose",
     "test:prisma7": "npm run build && node --test tests/prisma7.test.cjs",
     "test:integration": "ts-node ./tests/helpers/setup-tests.ts && env-cmd jest --watch --verbose --config ./jest.config.integration.ts",
     "test:ci": "ts-node ./tests/helpers/setup-tests.ts && jest --coverage --verbose --runInBand && jest --coverage --verbose --runInBand --config ./jest.config.integration.ts",
-    "format": "prettier --ignore-path ./.cli.prettierignore --write ./**/*.{js,json,ts,tsx}"
+    "format": "prettier --ignore-path ./.cli.prettierignore --write \"./**/*.{js,json,ts,tsx}\""
   },
   "bin": {
     "typegraphql-prisma": "lib/generator.js"
